@@ -26,6 +26,14 @@
 
 ---
 
+## 🔎 [BadaSearch — 論文・ソースコード全文検索](https://masaaki-avnturle.github.io/tuplenetwork/badasearch/)
+
+[`badasearch/`](badasearch/) — このリポジトリの論文 PDF と Bada リポジトリを横断する検索エンジン
+（BM25 ＋ かな漢字 2-gram、サーバー不要）。端末からは
+`python3 badasearch/badasearch.py search "ゼータ関数"`。
+
+---
+
 ## 🗂️ フォルダ構成
 
 ### 📦 tuplenetwork

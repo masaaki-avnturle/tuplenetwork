@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BadaSearch</title>
+<meta name="description" content="BadaSearch — Bada / tuplenetwork の論文・ソースコード全文検索エンジン">
+<style>
+:root{
+  --void:#04060a; --deep:#080c12; --surface:#0d1520; --panel:#111a28;
+  --border:rgba(80,120,200,.18); --border2:rgba(80,120,200,.38);
+  --gold:#c8a44a; --gold2:#e8c060; --blue:#4a80d0; --blue2:#7fb0f5;
+  --teal:#40b8c0; --purple:#a988e0; --red:#d06a6a;
+  --text:#d8e4f8; --text2:#8f9fbe; --text3:#5a6c88;
+  --sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --serif:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",Georgia,serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scrollbar-gutter:stable}
+body{
+  background:
+    radial-gradient(1200px 500px at 50% -180px, rgba(74,128,208,.16), transparent 70%),
+    var(--void);
+  color:var(--text); font-family:var(--sans); line-height:1.65; min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:860px;margin:0 auto;padding:0 20px 80px}
+
+header{padding:56px 0 22px;text-align:center;transition:padding .25s}
+body.searching header{padding:22px 0 14px}
+.logo{font-family:var(--serif);font-weight:700;font-size:44px;letter-spacing:.5px;line-height:1.1;transition:font-size .25s}
+body.searching .logo{font-size:26px}
+.logo b{color:var(--gold);font-weight:700}
+.logo i{font-style:normal;color:var(--blue2)}
+.tag{color:var(--text2);font-size:13.5px;margin-top:8px}
+body.searching .tag{display:none}
+
+.box{position:relative;margin-top:22px}
+body.searching .box{margin-top:12px}
+#q{
+  width:100%;height:54px;padding:0 50px 0 50px;border-radius:27px;
+  background:var(--surface);border:1px solid var(--border2);color:var(--text);
+  font:16px var(--sans);outline:none;transition:border-color .15s, box-shadow .15s;
+}
+#q::placeholder{color:var(--text3)}
+#q::-webkit-search-cancel-button{display:none}
+#q:focus{border-color:var(--gold);box-shadow:0 0 0 4px rgba(200,164,74,.12)}
+.box svg{position:absolute;left:19px;top:18px;color:var(--text3);pointer-events:none}
+#clear{
+  position:absolute;right:12px;top:11px;width:32px;height:32px;border-radius:50%;
+  border:0;background:transparent;color:var(--text2);font-size:18px;cursor:pointer;display:none;
+}
+#clear:hover{background:rgba(255,255,255,.07);color:var(--text)}
+body.searching #clear{display:block}
+
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;min-height:30px;align-items:center}
+.chip{
+  border:1px solid var(--border);background:transparent;color:var(--text2);
+  font:12.5px var(--sans);padding:4px 12px;border-radius:15px;cursor:pointer;white-space:nowrap;
+}
+.chip:hover{border-color:var(--border2);color:var(--text)}
+.chip[aria-pressed="true"]{background:rgba(200,164,74,.13);border-color:var(--gold);color:var(--gold2)}
+.chip small{opacity:.65;margin-left:5px;font-size:11px;font-variant-numeric:tabular-nums}
+.chip.src[aria-pressed="true"]{background:rgba(74,128,208,.15);border-color:var(--blue);color:var(--blue2)}
+.chip.off{opacity:.45;cursor:default;border-style:dashed}
+.sep{width:1px;height:18px;background:var(--border2);margin:0 4px}
+
+#status{color:var(--text3);font-size:12.5px;margin:14px 2px 4px;min-height:20px;font-variant-numeric:tabular-nums}
+
+.res{padding:16px 2px;border-bottom:1px solid var(--border)}
+.res .crumb{font:12px var(--mono);color:var(--text3);overflow-wrap:anywhere;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.res .crumb .repo{color:var(--blue2)}
+.badge{font:10.5px var(--mono);padding:1px 7px;border-radius:4px;border:1px solid currentColor;text-transform:uppercase;letter-spacing:.4px;flex:none}
+.k-pdf{color:var(--red)} .k-tex{color:var(--purple)} .k-code{color:var(--teal)}
+.k-doc{color:var(--gold)} .k-media{color:var(--text2)} .k-other{color:var(--text3)}
+.res h3{font:600 18px/1.4 var(--sans);margin:3px 0 4px;overflow-wrap:anywhere}
+.res h3 a{color:var(--blue2)}
+.res h3 a:hover{text-decoration:underline}
+.res h3 a:visited{color:var(--purple)}
+.res p{color:var(--text2);font-size:14px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.res p.code{font:12.5px/1.6 var(--mono)}
+mark{background:rgba(200,164,74,.22);color:var(--gold2);border-radius:2px;padding:0 1px}
+.res .foot{margin-top:6px;font-size:12px;color:var(--text3);display:flex;gap:14px;flex-wrap:wrap}
+.res .foot a{color:var(--text2)}
+.res .foot a:hover{color:var(--gold2)}
+details.dups{display:inline}
+details.dups summary{cursor:pointer;display:inline;list-style:none}
+details.dups summary::-webkit-details-marker{display:none}
+details.dups summary:hover{color:var(--text)}
+details.dups div{font:11.5px var(--mono);margin-top:4px;flex-basis:100%}
+
+#more{display:none;margin:22px auto 0;padding:9px 28px;border-radius:20px;border:1px solid var(--border2);
+  background:var(--surface);color:var(--text);font:13.5px var(--sans);cursor:pointer}
+#more:hover{border-color:var(--gold);color:var(--gold2)}
+
+#home{margin-top:34px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.stat b{display:block;font:600 22px var(--sans);color:var(--text);font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--text2)}
+.stat em{font-style:normal;color:var(--blue2);font:12px var(--mono)}
+.hint{margin-top:26px;color:var(--text2);font-size:13.5px}
+.hint h4{font:600 12px var(--sans);color:var(--text3);letter-spacing:1.5px;margin-bottom:10px}
+.try{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.try a{border:1px solid var(--border);border-radius:8px;padding:6px 12px;font-size:13.5px;color:var(--text)}
+.try a:hover{border-color:var(--gold);color:var(--gold2)}
+.syntax{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:baseline}
+.syntax code{font:12.5px var(--mono);color:var(--gold2);background:var(--surface);border:1px solid var(--border);padding:1px 7px;border-radius:5px;white-space:nowrap}
+.note{margin-top:30px;padding:14px 16px;border:1px solid var(--border2);border-radius:10px;background:var(--surface);font-size:13.5px;color:var(--text2)}
+.note code{font:12.5px var(--mono);color:var(--gold2)}
+.empty{padding:40px 0;text-align:center;color:var(--text2)}
+footer{margin-top:50px;text-align:center;color:var(--text3);font-size:12px}
+footer a:hover{color:var(--gold2)}
+@media (max-width:560px){ .logo{font-size:34px} header{padding-top:36px} .res h3{font-size:16.5px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a href="./" class="logo" id="logo"><b>Bada</b><i>Search</i></a>
+    <div class="tag">論文・数式・ソースコードの全文検索 — Bada × tuplenetwork</div>
+    <div class="box">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+             placeholder="検索語を入力 … 例: Jones 多項式" aria-label="検索">
+      <button id="clear" title="消去" aria-label="消去">×</button>
+    </div>
+    <div class="bar" id="bar"></div>
+  </header>
+
+  <div id="status" role="status"></div>
+  <main id="results"></main>
+  <button id="more">もっと見る</button>
+
+  <section id="home">
+    <div class="stats" id="stats"></div>
+    <div class="hint">
+      <h4>試してみる</h4>
+      <div class="try" id="try"></div>
+      <h4>検索の書き方</h4>
+      <div class="syntax">
+        <code>Jones 多項式</code><span>空白区切りですべての語を含む文書を優先</span>
+        <code>ext:pdf</code><span>拡張子で絞り込み（<code>ext:tex</code> <code>ext:bada</code> など）</span>
+        <code>path:hologram</code><span>パスに含まれる文字列で絞り込み</span>
+        <code>-ゼータ</code><span>その語を含む文書を除外（<code>-ext:tex</code> も可）</span>
+        <code>repo:bada</code><span>リポジトリで絞り込み</span>
+      </div>
+    </div>
+    <div class="note" id="filenote" hidden>
+      このページは <code>file://</code> では索引を読めません。リポジトリで
+      <code>python3 badasearch/badasearch.py serve</code> を実行して開いてください。
+    </div>
+  </section>
+
+  <footer>
+    <span id="foot"></span>
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ════════════ 字句解析 — badasearch.py の tokenize() と同じ規則 ════════════ */
+const isCJK = o => (o >= 0x3040 && o <= 0x30FF) || (o >= 0x3400 && o <= 0x4DBF) ||
+                   (o >= 0x4E00 && o <= 0x9FFF) || o === 0x3005 || (o >= 0xF900 && o <= 0xFAFF);
+const isWord = o => (o >= 0x30 && o <= 0x39) || (o >= 0x61 && o <= 0x7A);
+const LETTER = /\p{L}/u;
+const norm = s => s.normalize("NFKC").toLowerCase();
+
+function tokenize(text) {
+  const cs = Array.from(norm(text)), n = cs.length, out = [];
+  let i = 0;
+  while (i < n) {
+    const o = cs[i].codePointAt(0);
+    if (isWord(o)) {
+      let j = i + 1;
+      while (j < n && isWord(cs[j].codePointAt(0))) j++;
+      if (j - i >= 2 && j - i <= 32) {
+        const w = cs.slice(i, j).join("");
+        if (!(/^\d+$/.test(w) && w.length > 8)) out.push(w);
+      }
+      i = j;
+    } else if (isCJK(o)) {
+      let j = i + 1;
+      while (j < n && isCJK(cs[j].codePointAt(0))) j++;
+      if (j - i === 1) out.push(cs[i]);
+      else for (let k = i; k < j - 1; k++) out.push(cs[k] + cs[k + 1]);
+      i = j;
+    } else if (o >= 0xC0 && LETTER.test(cs[i])) {
+      let j = i + 1;
+      while (j < n && cs[j].codePointAt(0) >= 0xC0 && LETTER.test(cs[j]) && !isCJK(cs[j].codePointAt(0))) j++;
+      if (j - i <= 32) out.push(cs.slice(i, j).join(""));
+      i = j;
+    } else i++;
+  }
+  return out;
+}
+
+const utf8 = new TextEncoder();
+function shardOf(term, shards) {
+  let h = 0x811C9DC5;
+  for (const b of utf8.encode(term)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; }
+  return (h >>> 0) % shards;
+}
+
+function parseQuery(q) {
+  const re = /(-?)(?:(ext|path|repo):)?(?:"([^"]*)"|(\S+))/g;
+  const terms = [], neg = [], words = [];
+  const f = { ext: [], path: [], repo: [], next: [], npath: [] };
+  let m;
+  while ((m = re.exec(q))) {
+    const minus = m[1], field = m[2], val = m[3] !== undefined ? m[3] : m[4];
+    if (field === "ext") (minus ? f.next : f.ext).push(norm(val).replace(/^\./, ""));
+    else if (field === "path") (minus ? f.npath : f.path).push(norm(val));
+    else if (field === "repo") f.repo.push(norm(val));
+    else if (minus) neg.push(...tokenize(val));
+    else { terms.push(...tokenize(val)); if (val.trim()) words.push(val.trim()); }
+  }
+  return { terms: [...new Set(terms)], neg, f, words };
+}
+
+/* ════════════ 索引 (1 リポジトリ = 1 Source) ════════════ */
+const K1 = 1.2, B = 0.75;
+class Source {
+  constructor(base, local, label) {
+    this.base = base; this.local = local; this.label = label;
+    this.root = new URL("../../", base).href;   // ローカル索引ならリポジトリの根
+    this.meta = null; this.shards = new Map(); this.heads = new Map(); this.ok = false;
+  }
+  async load() {
+    const r = await fetch(this.base + "meta.json", { cache: "no-cache" });
+    if (!r.ok) throw new Error(r.status);
+    this.meta = await r.json();
+    this.name = this.meta.name || this.label;
+    this.exts = this.meta.docs.map(d => extOf(d[0]));
+    this.lpaths = this.meta.docs.map(d => norm(d[0]));
+    this.ok = true;
+  }
+  shard(s) {
+    if (!this.shards.has(s)) {
+      const name = s.toString(16).padStart(2, "0");
+      this.shards.set(s, fetch(`${this.base}p/${name}.json`).then(r => r.ok ? r.json() : {}).catch(() => ({})));
+    }
+    return this.shards.get(s);
+  }
+  async postings(term) { return (await this.shard(shardOf(term, this.meta.shards)))[term]; }
+  async head(i) {
+    const c = Math.floor(i / this.meta.chunk);
+    if (!this.heads.has(c))
+      this.heads.set(c, fetch(`${this.base}d/${c}.json`).then(r => r.ok ? r.json() : []).catch(() => []));
+    return (await this.heads.get(c))[i % this.meta.chunk] || "";
+  }
+  passes(i, f) {
+    const p = this.lpaths[i], e = this.exts[i];
+    if (f.ext.length && !f.ext.includes(e)) return false;
+    if (f.next.includes(e)) return false;
+    if (f.path.some(x => !p.includes(x))) return false;
+    if (f.npath.some(x => p.includes(x))) return false;
+    return true;
+  }
+  async search(pq) {
+    const { terms, neg, f } = pq, n = this.meta.n, docs = this.meta.docs, avgdl = this.meta.avgdl || 1;
+    if (f.repo.length && !f.repo.some(r => norm(this.name).includes(r))) return [];
+    const score = new Float32Array(n), hits = new Uint8Array(n);
+    const rows = await Promise.all(terms.map(t => this.postings(t)));
+    for (const row of rows) {
+      if (!row) continue;
+      const df = row.length / 2, idf = Math.log(1 + (n - df + 0.5) / (df + 0.5));
+      for (let k = 0, d = 0; k < row.length; k += 2) {
+        d += row[k];
+        const tf = row[k + 1];
+        score[d] += idf * tf * (K1 + 1) / (tf + K1 * (1 - B + B * docs[d][2] / avgdl));
+        hits[d]++;
+      }
+    }
+    for (const row of await Promise.all(neg.map(t => this.postings(t)))) {
+      if (!row) continue;
+      for (let k = 0, d = 0; k < row.length; k += 2) { d += row[k]; hits[d] = 0; score[d] = -1; }
+    }
+    const filterOnly = !terms.length;
+    const nt = Math.max(1, terms.length), out = [];
+    for (let d = 0; d < n; d++) {
+      if (filterOnly ? score[d] < 0 : !hits[d]) continue;
+      if (!this.passes(d, f)) continue;
+      const c = filterOnly ? 1 : hits[d] / nt;
+      out.push({ src: this, d, s: filterOnly ? 1 : score[d] * c * c * c });
+    }
+    return out;
+  }
+  href(path) {
+    const enc = path.split("/").map(encodeURIComponent).join("/");
+    if (this.local) return this.root + enc;
+    return (this.meta.site || this.meta.blob) + enc;
+  }
+  blob(path) { return this.meta.blob ? this.meta.blob + path.split("/").map(encodeURIComponent).join("/") : ""; }
+  raw(path) {
+    const enc = path.split("/").map(encodeURIComponent).join("/");
+    if (this.local) return this.root + enc;
+    return this.meta.raw ? this.meta.raw + enc : "";
+  }
+}
+
+/* ════════════ 種別 ════════════ */
+function extOf(path) {
+  const name = path.slice(path.lastIndexOf("/") + 1).replace(/^\.+|\.+$/g, "");
+  const i = name.lastIndexOf(".");
+  return i < 0 ? "" : name.slice(i + 1).toLowerCase().replace(/~+$/, "");
+}
+const CATS = [
+  ["all", "すべて"], ["pdf", "論文 PDF"], ["tex", "TeX"], ["code", "コード"], ["doc", "文書"], ["media", "メディア"],
+];
+const DOC_EXT = new Set(["md", "txt", "docx", "html", "htm", "org", "rst"]);
+const MEDIA_EXT = new Set(["mp4", "mp3", "wav", "aac", "m4a", "png", "jpg", "jpeg", "gif", "svg", "pgm", "webp", "apk", "iso", "zip", "jar"]);
+const DATA_EXT = new Set(["csv", "tsv", "json", "jsonl", "xml", "yml", "yaml", "toml", "conf", "ini", "cfg", "bib"]);
+function catOf(ext, kind) {
+  if (ext === "pdf") return "pdf";
+  if (ext === "tex" || ext === "sty" || ext === "cls") return "tex";
+  if (DOC_EXT.has(ext)) return "doc";
+  if (MEDIA_EXT.has(ext) || kind === "name") return "media";
+  if (DATA_EXT.has(ext)) return "other";
+  return "code";
+}
+
+/* ════════════ 表示 ════════════ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtN = n => n.toLocaleString("ja-JP");
+const fmtSize = b => b < 1024 ? b + " B" : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + " KB" : (b / 1048576).toFixed(1) + " MB";
+const PAGE = 10;
+const state = { q: "", cat: "all", src: "all", shown: PAGE, results: [], pq: null, seq: 0 };
+let sources = [], offline = [];
+
+function hiRegex(words) {
+  const ws = [...new Set(words.map(w => w.trim()).filter(Boolean))].sort((a, b) => b.length - a.length);
+  if (!ws.length) return null;
+  return new RegExp("(" + ws.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
+}
+function highlight(text, re) {
+  if (!re) return esc(text);
+  return text.split(re).map((part, i) => i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)).join("");
+}
+/* 検索語をいちばん多く含む窓を切り出す */
+function bestWindow(text, words, width) {
+  const low = text.toLowerCase();
+  if (low.length !== text.length) return null;
+  const pos = [];
+  words.forEach((w, wi) => {
+    const lw = w.toLowerCase();
+    if (!lw) return;
+    for (let p = low.indexOf(lw), c = 0; p >= 0 && c < 200; p = low.indexOf(lw, p + lw.length), c++) pos.push([p, wi]);
+  });
+  if (!pos.length) return null;
+  pos.sort((a, b) => a[0] - b[0]);
+  let best = 0, bestScore = -1;
+  for (let i = 0; i < pos.length; i++) {
+    const seen = new Set();
+    let cnt = 0;
+    for (let j = i; j < pos.length && pos[j][0] - pos[i][0] < width - 40; j++) { seen.add(pos[j][1]); cnt++; }
+    const sc = seen.size * 100 + Math.min(cnt, 20);
+    if (sc > bestScore) { bestScore = sc; best = pos[i][0]; }
+  }
+  const start = Math.max(0, best - 50);
+  const body = text.slice(start, start + width).replace(/\s+/g, " ").trim();
+  return (start > 0 ? "…" : "") + body + (start + width < text.length ? "…" : "");
+}
+
+async function fetchText(url, ext) {
+  const r = await fetch(url);
+  if (!r.ok) throw 0;
+  const buf = await r.arrayBuffer();
+  let t;
+  try { t = new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+  catch { try { t = new TextDecoder("shift_jis").decode(buf); } catch { t = new TextDecoder().decode(buf); } }
+  if (ext === "html" || ext === "htm")
+    t = t.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ");
+  return t;
+}
+
+function renderBar() {
+  const counts = {};
+  for (const r of state.results) if (state.src === "all" || r.src.name === state.src) counts[r.cat] = (counts[r.cat] || 0) + 1;
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  let h = "";
+  for (const [id, label] of state.q ? CATS : []) {
+    const c = id === "all" ? total : (counts[id] || 0);
+    if (id !== "all" && !c && state.cat !== id) continue;
+    h += `<button class="chip" data-cat="${id}" aria-pressed="${state.cat === id}">${label}${state.q ? `<small>${fmtN(c)}</small>` : ""}</button>`;
+  }
+  if (sources.length + offline.length > 1) {
+    if (h) h += `<span class="sep"></span>`;
+    const per = {};
+    for (const r of state.results) per[r.src.name] = (per[r.src.name] || 0) + 1;
+    h += `<button class="chip src" data-src="all" aria-pressed="${state.src === "all"}">全リポジトリ</button>`;
+    for (const s of sources)
+      h += `<button class="chip src" data-src="${esc(s.name)}" aria-pressed="${state.src === s.name}">${esc(s.name)}${state.q ? `<small>${fmtN(per[s.name] || 0)}</small>` : ""}</button>`;
+    for (const o of offline)
+      h += `<span class="chip off" title="索引を取得できませんでした">${esc(o)} · 未接続</span>`;
+  }
+  $("bar").innerHTML = h;
+}
+
+function visible() {
+  return state.results.filter(r => (state.cat === "all" || r.cat === state.cat) && (state.src === "all" || r.src.name === state.src));
+}
+
+function renderResults() {
+  const vis = visible(), re = hiRegex(state.pq ? state.pq.words : []);
+  const page = vis.slice(0, state.shown), seq = state.seq;
+  const box = $("results");
+  if (!state.q) { box.innerHTML = ""; $("more").style.display = "none"; return; }
+  if (!vis.length) {
+    box.innerHTML = `<div class="empty">「${esc(state.q)}」に一致する文書は見つかりませんでした。<br><small>語を減らすか、別の表記（英語・カタカナ）を試してください。</small></div>`;
+    $("more").style.display = "none";
+    return;
+  }
+  box.innerHTML = page.map((r, i) => {
+    const row = r.src.meta.docs[r.d], path = row[0], title = row[1];
+    const file = path.slice(path.lastIndexOf("/") + 1), dir = path.slice(0, path.lastIndexOf("/") + 1);
+    const ext = r.ext || "file", dups = row[5] || [];
+    const blob = r.src.blob(path);
+    return `<article class="res" data-i="${i}">
+      <div class="crumb"><span class="badge k-${r.cat}">${esc(ext)}</span>
+        <span><span class="repo">${esc(r.src.name)}</span> / ${highlight(dir, re)}<span style="color:var(--text2)">${highlight(file, re)}</span></span></div>
+      <h3><a href="${esc(r.src.href(path))}" target="_blank" rel="noopener">${highlight(title || file, re)}</a></h3>
+      <p class="${r.cat === "code" ? "code" : ""}" id="sn-${seq}-${i}"></p>
+      <div class="foot"><span>${fmtSize(row[3])}</span>
+        ${blob ? `<a href="${esc(blob)}" target="_blank" rel="noopener">GitHub で見る ↗</a>` : ""}
+        <a href="?q=${encodeURIComponent("path:" + dir.replace(/\/$/, ""))}" data-q="${esc("path:" + dir.replace(/\/$/, ""))}" ${dir ? "" : "hidden"}>このフォルダ</a>
+        ${dups.length ? `<details class="dups"><summary>同一内容 ${dups.length} 件 ▾</summary><div>${dups.map(esc).join("<br>")}</div></details>` : ""}
+      </div></article>`;
+  }).join("");
+  $("more").style.display = vis.length > state.shown ? "block" : "none";
+  $("more").textContent = `もっと見る（残り ${fmtN(vis.length - state.shown)} 件）`;
+
+  // スニペット: まず保存済みの冒頭、次に本文を取得して検索語の周辺に差し替える
+  const words = state.pq.words;
+  page.forEach(async (r, i) => {
+    const el = () => (seq === state.seq ? document.getElementById(`sn-${seq}-${i}`) : null);
+    const row = r.src.meta.docs[r.d];
+    const head = await r.src.head(r.d);
+    let e = el(); if (!e) return;
+    e.innerHTML = highlight(bestWindow(head, words, 240) || head.slice(0, 240) + (head.length > 240 ? "…" : ""), re);
+    if (row[4] !== "text" || row[3] > 1500000 || bestWindow(head, words, 240) && words.length < 2) return;
+    const url = r.src.raw(row[0]);
+    if (!url) return;
+    try {
+      const w = bestWindow(await fetchText(url, r.ext), words, 240);
+      e = el();
+      if (e && w) e.innerHTML = highlight(w, re);
+    } catch { /* 取得できなければ冒頭のまま */ }
+  });
+}
+
+async function run(pushUrl) {
+  const q = $("q").value.trim();
+  const seq = ++state.seq;
+  state.q = q;
+  document.body.classList.toggle("searching", !!q);
+  $("home").hidden = !!q;
+  const url = new URL(location.href);
+  q ? url.searchParams.set("q", q) : url.searchParams.delete("q");
+  state.cat !== "all" && q ? url.searchParams.set("t", state.cat) : url.searchParams.delete("t");
+  if (pushUrl) history.replaceState(null, "", url);
+  document.title = q ? `${q} — BadaSearch` : "BadaSearch";
+  if (!q) { state.results = []; state.pq = null; $("status").textContent = ""; renderBar(); renderResults(); return; }
+  const t0 = performance.now();
+  const pq = parseQuery(q);
+  const lists = await Promise.all(sources.map(s => s.search(pq).catch(() => [])));
+  if (seq !== state.seq) return;
+  const all = [].concat(...lists);
+  for (const r of all) { r.ext = r.src.exts[r.d]; r.cat = catOf(r.ext, r.src.meta.docs[r.d][4]); }
+  all.sort((a, b) => b.s - a.s || a.d - b.d);
+  state.results = all; state.pq = pq; state.shown = PAGE;
+  const ms = performance.now() - t0;
+  $("status").textContent = `${fmtN(all.length)} 件（${ms < 10 ? ms.toFixed(1) : Math.round(ms)} ms）`;
+  renderBar(); renderResults();
+}
+
+function renderHome() {
+  $("stats").innerHTML = sources.map(s => {
+    const pdf = s.exts.filter(e => e === "pdf").length;
+    return `<div class="stat"><em>${esc(s.name)}</em><b>${fmtN(s.meta.n)}</b><span>文書（PDF ${fmtN(pdf)}）· ${fmtN(s.meta.terms)} 語 · ${esc(s.meta.built)} 更新</span></div>`;
+  }).join("");
+  const samples = ["Jones 多項式", "大域的微分多様体", "エントロピー ext:pdf", "ゼータ関数", "反重力", "hologram", "tuplespace", "ext:bada 進化"];
+  $("try").innerHTML = samples.map(s => `<a href="?q=${encodeURIComponent(s)}" data-q="${esc(s)}">${esc(s)}</a>`).join("");
+  $("foot").innerHTML = "BadaSearch — BM25 + かな漢字 2-gram の静的全文検索 · " +
+    sources.map(s => s.meta.repo ? `<a href="https://github.com/${esc(s.meta.repo)}" target="_blank" rel="noopener">${esc(s.meta.repo)}</a>` : esc(s.name)).join(" · ");
+}
+
+function setQuery(q) { $("q").value = q; state.cat = "all"; run(true); $("q").focus(); }
+
+async function boot() {
+  if (location.protocol === "file:") $("filenote").hidden = false;
+  const here = new URL("./", location.href).href;
+  let cfg = {};
+  try { const r = await fetch(here + "config.json", { cache: "no-cache" }); if (r.ok) cfg = await r.json(); } catch {}
+  const cands = [new Source(here + "index/", true, cfg.name || "local")];
+  for (const r of cfg.remotes || []) if (r && r.index) cands.push(new Source(new URL(r.index.replace(/\/?$/, "/"), here).href, false, r.name || r.index));
+  const p = new URLSearchParams(location.search);
+  $("q").value = p.get("q") || "";
+  if (CATS.some(c => c[0] === p.get("t"))) state.cat = p.get("t");
+  // ローカル索引が読めたらすぐ検索を始め、リモートは届き次第合流する
+  const ready = s => { sources = cands.filter(c => c.ok); renderHome(); run(false); };
+  await Promise.all(cands.map(s => s.load().then(() => ready(s), () => { if (s.local) $("status").textContent = "索引 (index/meta.json) を読み込めませんでした。"; else { offline.push(s.label); renderBar(); } })));
+  if (!$("q").value) $("q").focus();
+}
+
+let timer;
+$("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => run(true), 110); });
+$("q").addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timer); run(true); } if (e.key === "Escape") { setQuery(""); } });
+$("clear").addEventListener("click", () => setQuery(""));
+$("more").addEventListener("click", () => { state.shown += PAGE * 2; state.seq++; renderResults(); });
+$("bar").addEventListener("click", e => {
+  const b = e.target.closest("button.chip"); if (!b) return;
+  if (b.dataset.cat) state.cat = b.dataset.cat;
+  if (b.dataset.src) state.src = b.dataset.src;
+  state.shown = PAGE; state.seq++;
+  const url = new URL(location.href);
+  state.cat !== "all" ? url.searchParams.set("t", state.cat) : url.searchParams.delete("t");
+  history.replaceState(null, "", url);
+  renderBar(); renderResults();
+});
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[data-q]"); if (!a || e.metaKey || e.ctrlKey) return;
+  e.preventDefault(); setQuery(a.dataset.q); scrollTo({ top: 0 });
+});
+$("logo").addEventListener("click", e => { e.preventDefault(); setQuery(""); });
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement !== $("q")) { e.preventDefault(); $("q").focus(); $("q").select(); }
+});
+boot();
+</script>
+</body>
+</html>
