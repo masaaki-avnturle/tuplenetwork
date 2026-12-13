@@ -8,8 +8,17 @@ Bada / tuplenetwork の **論文 PDF・TeX・ソースコードを横断する�
 python3 badasearch/badasearch.py serve              # ブラウザで検索ページを開く
 python3 badasearch/badasearch.py search "Jones 多項式"   # 端末から検索
 python3 badasearch/badasearch.py build              # 索引を作り直す
+python3 badasearch/badasearch.py package            # 配布用の zip を dist/ に作る
 python3 -m unittest badasearch/test_badasearch.py   # テスト
 ```
+
+## ダウンロード
+
+GitHub の **Actions → BadaSearch (downloadable bundle)** の実行結果から、
+エンジン・検索ページ・最新の索引をまとめた一式（Artifacts）をダウンロードできます。
+展開して `python3 badasearch.py serve` を実行すれば、リポジトリを clone しなくても検索できます
+（検索結果のリンクは GitHub / 公開サイトを開きます）。
+手動実行（Run workflow）でタグ名を入れると、同じ zip を GitHub Release にも添付します。
 
 ## 検索の書き方
 

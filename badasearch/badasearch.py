@@ -5,6 +5,7 @@
     python3 badasearch/badasearch.py build            # インデックスを作る
     python3 badasearch/badasearch.py search "Jones 多項式"
     python3 badasearch/badasearch.py serve            # ブラウザで検索ページを開く
+    python3 badasearch/badasearch.py package          # 配布用の zip を作る
 
 インデックスは badasearch/index/ に静的 JSON として書き出され、
 同じファイルを index.html (ブラウザ) とこの CLI の両方が読む。
@@ -542,10 +543,52 @@ def cmd_search(a):
             print(f"         (同一内容: {len(row[5])} 件 — {row[5][0]} …)")
 
 
+def package(out_dir, src=HERE):
+    """配布用の一式 (エンジン + 検索ページ + 索引) を out_dir/badasearch と zip に書き出す。
+
+    配布版はリポジトリの外で動くので、config.json に standalone を立てて
+    検索結果のリンク先を GitHub / 公開サイトに向ける。
+    """
+    if not os.path.exists(os.path.join(src, "index", "meta.json")):
+        sys.exit("インデックスがありません。先に `badasearch.py build` を実行してください。")
+    dest = os.path.join(out_dir, "badasearch")
+    shutil.rmtree(dest, ignore_errors=True)
+    os.makedirs(dest)
+    for name in ("badasearch.py", "index.html", "README.md"):
+        shutil.copy2(os.path.join(src, name), dest)
+    shutil.copytree(os.path.join(src, "index"), os.path.join(dest, "index"))
+    cfg = load_config(os.path.join(src, "config.json"))
+    cfg["standalone"] = True
+    with open(os.path.join(dest, "config.json"), "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    with open(os.path.join(dest, "START.txt"), "w", encoding="utf-8") as f:
+        f.write("BadaSearch — %s\n\n"
+                "  python3 badasearch.py serve              ブラウザで検索ページを開く\n"
+                "  python3 badasearch.py search \"Jones 多項式\"   端末で検索する\n\n"
+                "Python 3.8 以上があれば動きます (追加インストール不要)。\n"
+                "index.html を直接ダブルクリックしても索引は読めません。serve を使ってください。\n"
+                % (cfg.get("name") or ""))
+    zpath = os.path.join(out_dir, "badasearch.zip")
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+        for dp, dn, fn in os.walk(dest):
+            dn.sort()
+            for name in sorted(fn):
+                full = os.path.join(dp, name)
+                z.write(full, os.path.relpath(full, out_dir))
+    return dest, zpath
+
+
+def cmd_package(a):
+    dest, zpath = package(os.path.abspath(a.out))
+    print(f"{dest}\n{zpath}  ({os.path.getsize(zpath) / 1e6:.1f} MB)")
+
+
 def cmd_serve(a):
     import functools
     import http.server
-    root = os.path.abspath(a.root) if a.root else git_root(HERE)
+    standalone = load_config(os.path.join(HERE, "config.json")).get("standalone")
+    root = os.path.abspath(a.root) if a.root else (os.path.dirname(HERE) if standalone else git_root(HERE))
     rel = os.path.relpath(HERE, root).replace(os.sep, "/")
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=root)
     handler.log_message = lambda *x: None
@@ -579,6 +622,9 @@ def main(argv=None):
     s.add_argument("--index", default=os.path.join(HERE, "index"))
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_search)
+    k = sub.add_parser("package", help="配布用の一式 (zip) を作る")
+    k.add_argument("--out", default=os.path.join(os.path.dirname(HERE), "dist"))
+    k.set_defaults(fn=cmd_package)
     v = sub.add_parser("serve", help="検索ページをローカルで開く")
     v.add_argument("--root")
     v.add_argument("--host", default="127.0.0.1")

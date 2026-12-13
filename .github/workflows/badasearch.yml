@@ -1,0 +1,70 @@
+name: BadaSearch (downloadable bundle)
+
+# BadaSearch (全文検索エンジン) を、ダウンロードできる一式にまとめる:
+#   - badasearch.py  (索引作成 / 検索 / ローカルサーバー。Python 標準ライブラリのみ)
+#   - index.html     (検索ページ)
+#   - index/         (このリポジトリの最新の索引)
+# Actions のアーティファクトとしてアップロードし、release_tag を指定したとき
+# (または badasearch-v* タグのとき) は GitHub Release にも zip を添付する。
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release に添付するタグ名 (例: badasearch-v1.0.0)。空欄なら Actions アーティファクトのみ。'
+        required: false
+        default: ''
+  push:
+    paths:
+      - 'badasearch/**'
+      - '.github/workflows/badasearch.yml'
+    tags:
+      - 'badasearch-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-badasearch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PDF text extraction (Japanese)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils poppler-data
+
+      - name: Test
+        run: python3 -m unittest badasearch/test_badasearch.py
+
+      - name: Rebuild index from the checked-out tree
+        run: |
+          set -e
+          python3 badasearch/badasearch.py build
+          python3 badasearch/badasearch.py search -n 3 "ゼータ関数" | tee /tmp/search.out
+          grep -q "^[1-9][0-9]* 件" /tmp/search.out
+
+      - name: Package
+        run: |
+          python3 badasearch/badasearch.py package --out dist
+          ls -la dist dist/badasearch
+
+      - name: Upload Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: badasearch-tuplenetwork
+          path: dist/badasearch/
+
+      - name: Attach to Release
+        if: startsWith(github.ref, 'refs/tags/') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: BadaSearch ${{ github.event.inputs.release_tag || github.ref_name }}
+          body: |
+            BadaSearch — 論文 PDF・TeX・ソースコードの全文検索エンジン一式。
+
+            **badasearch.zip** を展開し、`python3 badasearch.py serve` でブラウザから、
+            `python3 badasearch.py search "Jones 多項式"` で端末から検索できます (Python 3 のみ必要)。
+          files: dist/badasearch.zip

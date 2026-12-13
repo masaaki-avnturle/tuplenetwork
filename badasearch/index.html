@@ -495,14 +495,15 @@ async function boot() {
   const here = new URL("./", location.href).href;
   let cfg = {};
   try { const r = await fetch(here + "config.json", { cache: "no-cache" }); if (r.ok) cfg = await r.json(); } catch {}
-  const cands = [new Source(here + "index/", true, cfg.name || "local")];
+  // 配布版 (standalone) は手元に元ファイルが無いので、リンクを GitHub / 公開サイトに向ける
+  const cands = [new Source(here + "index/", !cfg.standalone, cfg.name || "local")];
   for (const r of cfg.remotes || []) if (r && r.index) cands.push(new Source(new URL(r.index.replace(/\/?$/, "/"), here).href, false, r.name || r.index));
   const p = new URLSearchParams(location.search);
   $("q").value = p.get("q") || "";
   if (CATS.some(c => c[0] === p.get("t"))) state.cat = p.get("t");
   // ローカル索引が読めたらすぐ検索を始め、リモートは届き次第合流する
   const ready = s => { sources = cands.filter(c => c.ok); renderHome(); run(false); };
-  await Promise.all(cands.map(s => s.load().then(() => ready(s), () => { if (s.local) $("status").textContent = "索引 (index/meta.json) を読み込めませんでした。"; else { offline.push(s.label); renderBar(); } })));
+  await Promise.all(cands.map(s => s.load().then(() => ready(s), () => { if (s === cands[0]) $("status").textContent = "索引 (index/meta.json) を読み込めませんでした。"; else { offline.push(s.label); renderBar(); } })));
   if (!$("q").value) $("q").focus();
 }
 

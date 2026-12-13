@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -103,6 +104,25 @@ class EngineTest(unittest.TestCase):
 
     def test_snippet_centres_on_query(self):
         self.assertIn("エントロピー", bs.snippet("あ" * 300 + "エントロピーについて", "エントロピー"))
+
+    def test_package_is_standalone(self):
+        src = os.path.join(self.tmp, "src")
+        os.makedirs(src)
+        for name in ("badasearch.py", "index.html", "README.md"):
+            shutil.copy(os.path.join(HERE, name), src)
+        shutil.copytree(self.out, os.path.join(src, "index"))
+        with open(os.path.join(src, "config.json"), "w") as f:
+            json.dump({"name": "t", "repo": "o/r"}, f)
+        dest, zpath = bs.package(os.path.join(self.tmp, "dist"), src)
+        with open(os.path.join(dest, "config.json")) as f:
+            self.assertTrue(json.load(f)["standalone"])
+        import zipfile
+        names = zipfile.ZipFile(zpath).namelist()
+        self.assertIn("badasearch/index/meta.json", names)
+        self.assertIn("badasearch/badasearch.py", names)
+        out = subprocess.run([sys.executable, os.path.join(dest, "badasearch.py"), "search", "ゼータ関数"],
+                             capture_output=True, text=True, check=True).stdout
+        self.assertIn("papers/zeta.md", out)
 
     def test_shards_cover_all_terms(self):
         n = 0
