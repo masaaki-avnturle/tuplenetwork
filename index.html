@@ -231,6 +231,23 @@ section{
 .tag-teal{color:var(--teal);border-color:rgba(64,184,192,.4);background:rgba(64,184,192,.06)}
 .tag-purple{color:var(--purple);border-color:rgba(144,96,208,.4);background:rgba(144,96,208,.06)}
 
+.hero-search{
+  display:flex;gap:8px;max-width:520px;margin-bottom:18px;
+  opacity:0;animation:fadeUp .8s .7s forwards;
+}
+.hero-search input{
+  flex:1;min-width:0;height:42px;padding:0 16px;border-radius:21px;
+  background:var(--surface);border:1px solid var(--border2);color:var(--text);
+  font-family:'EB Garamond',serif;font-size:16px;outline:none;
+}
+.hero-search input::placeholder{color:var(--text3)}
+.hero-search input:focus{border-color:var(--gold);box-shadow:0 0 0 4px rgba(200,164,74,.12)}
+.hero-search button{
+  height:42px;padding:0 20px;border-radius:21px;cursor:pointer;
+  background:transparent;border:1px solid var(--gold);color:var(--gold);
+  font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;letter-spacing:1.5px;
+}
+.hero-search button:hover{background:rgba(200,164,74,.1);box-shadow:0 0 20px var(--glow-g)}
 .hero-btns{
   display:flex;gap:12px;
   opacity:0;animation:fadeUp .8s .75s forwards;
@@ -843,6 +860,10 @@ section{
         <span class="hero-tag tag-teal">AdS5 Manifold</span>
         <span class="hero-tag tag-purple">Calabi–Yau</span>
       </div>
+      <form class="hero-search" action="badasearch/" method="get" role="search">
+        <input type="search" name="q" placeholder="論文・ソースコードを検索 … 例: Jones 多項式" aria-label="BadaSearch で検索" autocomplete="off">
+        <button type="submit">検索</button>
+      </form>
       <div class="hero-btns">
         <a class="btn-primary" href="#papers">論文を読む</a>
         <a class="btn-outline" href="#projects">プロジェクト</a>

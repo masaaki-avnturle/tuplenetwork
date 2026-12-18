@@ -12,13 +12,34 @@ python3 badasearch/badasearch.py package            # 配布用の zip を dist/
 python3 -m unittest badasearch/test_badasearch.py   # テスト
 ```
 
+## Web 上の検索エンジン
+
+- <https://masaaki-avnturle.github.io/tuplenetwork/badasearch/> — tuplenetwork と Bada を横断検索
+- <https://masaaki-avnturle.github.io/Bada/badasearch/> — 同じ検索を Bada 側から
+
+`?q=検索語` を付けた URL はそのまま共有できます。ブラウザに検索エンジンとして登録する場合は
+`…/badasearch/?q=%s` を指定してください（`opensearch.xml` 対応ブラウザは自動で検出します）。
+索引は `main` への push ごとに Actions（`badasearch-index.yml`）が作り直してコミットします。
+
 ## ダウンロード
 
-GitHub の **Actions → BadaSearch (downloadable bundle)** の実行結果から、
-エンジン・検索ページ・最新の索引をまとめた一式（Artifacts）をダウンロードできます。
-展開して `python3 badasearch.py serve` を実行すれば、リポジトリを clone しなくても検索できます
-（検索結果のリンクは GitHub / 公開サイトを開きます）。
-手動実行（Run workflow）でタグ名を入れると、同じ zip を GitHub Release にも添付します。
+GitHub の **Actions → BadaSearch (bundle + Android APK + Windows EXE + Ubuntu)** の
+実行結果（Artifacts）から、次の 4 つをダウンロードできます。
+
+| Artifact | 中身 | 使い方 |
+|:--|:--|:--|
+| `badasearch-android` | `badasearch-debug.apk` | Android にインストール（提供元不明のアプリを許可） |
+| `badasearch-windows` | `BadaSearch-1.0.0-x64.exe`（インストーラ）と `…-portable.exe` | 実行してインストール。ポータブル版はそのまま起動 |
+| `badasearch-linux` | `BadaSearch-1.0.0-amd64.deb` と `…-x86_64.AppImage` | `sudo apt install ./BadaSearch-1.0.0-amd64.deb` |
+| `badasearch-bada` | エンジン・検索ページ・索引の一式 | 展開して `python3 badasearch.py serve`（Python 3 のみ必要） |
+
+アプリには Bada と tuplenetwork の両方の索引を同梱しているので、オフラインで横断検索できます
+（検索結果のリンクは GitHub / 公開サイトをブラウザで開きます）。
+アプリのラッパーは [`app/`](app/) にあります（Android は Cordova、Windows / Ubuntu は Electron）。
+手動実行（Run workflow）でタグ名を入れると、同じファイルを GitHub Release にも添付します。
+
+APK はデバッグ署名、EXE はコード署名なしです。Windows では初回起動時に SmartScreen の
+警告が出るので「詳細情報 → 実行」を選んでください。
 
 ## 検索の書き方
 
@@ -47,8 +68,8 @@ Python（`badasearch.py`）と JavaScript（`index.html`）の字句解析は同
 
 ## 索引の更新
 
-索引（`index/`）はリポジトリに含めてあります。ファイルを追加・変更したら
-`build` を実行してコミットしてください。日本語 PDF の本文を読むには
+索引（`index/`）はリポジトリに含めてあり、`main` への push ごとに Actions が自動で作り直します。
+手元で更新する場合は `build` を実行してください。日本語 PDF の本文を読むには
 `poppler-utils` と `poppler-data` が必要です
 （`apt install poppler-utils poppler-data`）。無い場合、PDF はファイル名だけで索引されます。
 

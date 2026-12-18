@@ -390,6 +390,14 @@ def build(root, out_dir, cfg, quiet=False):
         "terms": n_terms,
         "docs": docs,
     }
+    # 中身が変わっていなければ更新日を据え置く (自動更新で無意味な差分を作らないため)
+    try:
+        with open(os.path.join(out_dir, "meta.json"), encoding="utf-8") as f:
+            old = json.load(f)
+        if dict(old, built="") == dict(json.loads(dump(meta)), built=""):
+            meta["built"] = old["built"]
+    except (OSError, ValueError, KeyError):
+        pass
     with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
         f.write(dump(meta))
     shutil.rmtree(out_dir, ignore_errors=True)
@@ -543,7 +551,7 @@ def cmd_search(a):
             print(f"         (同一内容: {len(row[5])} 件 — {row[5][0]} …)")
 
 
-def package(out_dir, src=HERE):
+def package(out_dir, src=HERE, extra=None):
     """配布用の一式 (エンジン + 検索ページ + 索引) を out_dir/badasearch と zip に書き出す。
 
     配布版はリポジトリの外で動くので、config.json に standalone を立てて
@@ -559,6 +567,13 @@ def package(out_dir, src=HERE):
     shutil.copytree(os.path.join(src, "index"), os.path.join(dest, "index"))
     cfg = load_config(os.path.join(src, "config.json"))
     cfg["standalone"] = True
+    # 他リポジトリの索引を同梱する (--with 名前=索引ディレクトリ)。
+    # 同名の remote があれば、ネット越しではなく同梱した索引を読むように差し替える。
+    for name, index_dir in (extra or {}).items():
+        sub = "index-" + re.sub(r"[^a-z0-9_-]+", "-", name.lower())
+        shutil.copytree(index_dir, os.path.join(dest, sub))
+        remotes = [r for r in cfg.get("remotes", []) if r.get("name") != name]
+        cfg["remotes"] = remotes + [{"name": name, "index": sub + "/"}]
     with open(os.path.join(dest, "config.json"), "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
         f.write("\n")
@@ -580,7 +595,13 @@ def package(out_dir, src=HERE):
 
 
 def cmd_package(a):
-    dest, zpath = package(os.path.abspath(a.out))
+    extra = {}
+    for item in a.extra:
+        name, _, path = item.partition("=")
+        if not path or not os.path.exists(os.path.join(path, "meta.json")):
+            sys.exit(f"--with は 名前=索引ディレクトリ で指定してください: {item}")
+        extra[name] = os.path.abspath(path)
+    dest, zpath = package(os.path.abspath(a.out), extra=extra)
     print(f"{dest}\n{zpath}  ({os.path.getsize(zpath) / 1e6:.1f} MB)")
 
 
@@ -624,6 +645,8 @@ def main(argv=None):
     s.set_defaults(fn=cmd_search)
     k = sub.add_parser("package", help="配布用の一式 (zip) を作る")
     k.add_argument("--out", default=os.path.join(os.path.dirname(HERE), "dist"))
+    k.add_argument("--with", dest="extra", action="append", default=[], metavar="NAME=INDEX_DIR",
+                   help="他リポジトリの索引を同梱する (複数指定可)")
     k.set_defaults(fn=cmd_package)
     v = sub.add_parser("serve", help="検索ページをローカルで開く")
     v.add_argument("--root")

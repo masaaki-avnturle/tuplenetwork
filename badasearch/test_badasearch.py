@@ -112,10 +112,14 @@ class EngineTest(unittest.TestCase):
             shutil.copy(os.path.join(HERE, name), src)
         shutil.copytree(self.out, os.path.join(src, "index"))
         with open(os.path.join(src, "config.json"), "w") as f:
-            json.dump({"name": "t", "repo": "o/r"}, f)
-        dest, zpath = bs.package(os.path.join(self.tmp, "dist"), src)
+            json.dump({"name": "t", "repo": "o/r",
+                       "remotes": [{"name": "other", "index": "https://example.invalid/index/"}]}, f)
+        dest, zpath = bs.package(os.path.join(self.tmp, "dist"), src, extra={"other": self.out})
         with open(os.path.join(dest, "config.json")) as f:
-            self.assertTrue(json.load(f)["standalone"])
+            cfg = json.load(f)
+        self.assertTrue(cfg["standalone"])
+        self.assertEqual(cfg["remotes"], [{"name": "other", "index": "index-other/"}])
+        self.assertTrue(os.path.exists(os.path.join(dest, "index-other", "meta.json")))
         import zipfile
         names = zipfile.ZipFile(zpath).namelist()
         self.assertIn("badasearch/index/meta.json", names)
@@ -123,6 +127,16 @@ class EngineTest(unittest.TestCase):
         out = subprocess.run([sys.executable, os.path.join(dest, "badasearch.py"), "search", "ゼータ関数"],
                              capture_output=True, text=True, check=True).stdout
         self.assertIn("papers/zeta.md", out)
+
+    def test_rebuild_keeps_date_when_unchanged(self):
+        meta_path = os.path.join(self.out, "meta.json")
+        with open(meta_path, encoding="utf-8") as f:
+            meta = json.load(f)
+        meta["built"] = "2001-01-01"
+        with open(meta_path, "w", encoding="utf-8") as f:
+            json.dump(meta, f, ensure_ascii=False)
+        again = bs.build(os.path.join(self.tmp, "repo"), self.out, {"name": "t", "repo": "o/r"}, quiet=True)
+        self.assertEqual(again["built"], "2001-01-01")
 
     def test_shards_cover_all_terms(self):
         n = 0

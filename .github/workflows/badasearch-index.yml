@@ -1,0 +1,55 @@
+name: BadaSearch index (keep the web search up to date)
+
+# main に push されるたびに BadaSearch の索引 (badasearch/index/) を作り直し、
+# 変化があればコミットする。これで Web 上の検索エンジン
+#   https://masaaki-avnturle.github.io/tuplenetwork/badasearch/
+# が常にリポジトリの最新の中身を検索できる。
+# (GITHUB_TOKEN による push は他のワークフローを起動しないので、ループしない)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'badasearch/index/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: badasearch-index
+  cancel-in-progress: true
+
+jobs:
+  reindex:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PDF text extraction (Japanese)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils poppler-data
+
+      - name: Test
+        run: python3 -m unittest badasearch/test_badasearch.py
+
+      - name: Rebuild index
+        run: python3 badasearch/badasearch.py build
+
+      - name: Commit the index if it changed
+        run: |
+          set -e
+          git add -A badasearch/index
+          if git diff --cached --quiet; then
+            echo "index is up to date"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "badasearch: update search index"
+          git push origin HEAD:main || {
+            # 先に別の push が入った場合は、次の実行が最新の索引を作る
+            echo "main moved while indexing; leaving it to the next run"
+          }

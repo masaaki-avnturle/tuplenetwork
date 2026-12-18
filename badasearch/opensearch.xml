@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ブラウザのアドレスバーから BadaSearch を検索エンジンとして使うための定義 -->
+<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+  <ShortName>BadaSearch</ShortName>
+  <Description>tuplenetwork / Bada リポジトリの全文検索</Description>
+  <InputEncoding>UTF-8</InputEncoding>
+  <Url type="text/html" method="get" template="https://masaaki-avnturle.github.io/tuplenetwork/badasearch/?q={searchTerms}"/>
+  <Url type="application/opensearchdescription+xml" rel="self" template="https://masaaki-avnturle.github.io/tuplenetwork/badasearch/opensearch.xml"/>
+</OpenSearchDescription>

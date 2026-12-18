@@ -1,1 +1,5 @@
 __pycache__/
+app/www/
+app/electron/node_modules/
+app/electron/dist/
+app/electron/package-lock.json
